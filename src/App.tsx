@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { MotionConfig } from 'motion/react';
 import { auth } from './lib/firebase.ts';
 import { normalizeLanguage, type LanguageCode } from './lib/i18n.ts';
 import { AuthGate } from './components/AuthGate.tsx';
@@ -52,70 +53,7 @@ export default function App() {
     }
   }, []);
 
-  // Public 1-tap customer verification link: /verify/:token
-  if (pathname.startsWith('/verify/')) {
-    const token = pathname.replace('/verify/', '').split('/')[0] ?? '';
-    return <CustomerVerifyPortal token={token} onNavigate={navigate} />;
-  }
-
-  // Auth loading state for protected routes
-  if (!authReady && (pathname.startsWith('/dashboard') || pathname === '/login')) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="text-sm font-medium text-slate-600">
-          Loading ShieldCOD workspace...
-        </div>
-      </div>
-    );
-  }
-
-  if (pathname === '/login') {
-    if (user) {
-      return (
-        <DashboardWorkspace
-          user={user}
-          activeTab="overview"
-          language={language}
-          onLanguageChange={handleLanguageChange}
-          onNavigate={navigate}
-        />
-      );
-    }
-    return <AuthGate onNavigate={navigate} />;
-  }
-
-  if (pathname.startsWith('/dashboard')) {
-    if (!user) {
-      return <AuthGate onNavigate={navigate} />;
-    }
-
-    let activeTab: DashboardTab = 'overview';
-    if (pathname.startsWith('/dashboard/orders')) {
-      activeTab = 'orders';
-    } else if (pathname.startsWith('/dashboard/blacklist')) {
-      activeTab = 'blacklist';
-    } else if (pathname.startsWith('/dashboard/billing')) {
-      activeTab = 'billing';
-    } else if (pathname.startsWith('/dashboard/audit')) {
-      activeTab = 'audit';
-    } else if (pathname.startsWith('/dashboard/branding')) {
-      activeTab = 'branding';
-    } else if (pathname.startsWith('/dashboard/settings')) {
-      activeTab = 'settings';
-    }
-
-    return (
-      <DashboardWorkspace
-        user={user}
-        activeTab={activeTab}
-        language={language}
-        onLanguageChange={handleLanguageChange}
-        onNavigate={navigate}
-      />
-    );
-  }
-
-  return (
+  let view = (
     <LandingPage
       isAuthenticated={Boolean(user)}
       language={language}
@@ -123,4 +61,61 @@ export default function App() {
       onNavigate={navigate}
     />
   );
+
+  // Public 1-tap customer verification link: /verify/:token
+  if (pathname.startsWith('/verify/')) {
+    const token = pathname.replace('/verify/', '').split('/')[0] ?? '';
+    view = <CustomerVerifyPortal token={token} onNavigate={navigate} />;
+  } else if (!authReady && (pathname.startsWith('/dashboard') || pathname === '/login')) {
+    view = (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="text-sm font-medium text-slate-600">
+          Loading ShieldCOD workspace...
+        </div>
+      </div>
+    );
+  } else if (pathname === '/login') {
+    view = user ? (
+      <DashboardWorkspace
+        user={user}
+        activeTab="overview"
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        onNavigate={navigate}
+      />
+    ) : (
+      <AuthGate onNavigate={navigate} />
+    );
+  } else if (pathname.startsWith('/dashboard')) {
+    if (!user) {
+      view = <AuthGate onNavigate={navigate} />;
+    } else {
+      let activeTab: DashboardTab = 'overview';
+      if (pathname.startsWith('/dashboard/orders')) {
+        activeTab = 'orders';
+      } else if (pathname.startsWith('/dashboard/blacklist')) {
+        activeTab = 'blacklist';
+      } else if (pathname.startsWith('/dashboard/billing')) {
+        activeTab = 'billing';
+      } else if (pathname.startsWith('/dashboard/audit')) {
+        activeTab = 'audit';
+      } else if (pathname.startsWith('/dashboard/branding')) {
+        activeTab = 'branding';
+      } else if (pathname.startsWith('/dashboard/settings')) {
+        activeTab = 'settings';
+      }
+
+      view = (
+        <DashboardWorkspace
+          user={user}
+          activeTab={activeTab}
+          language={language}
+          onLanguageChange={handleLanguageChange}
+          onNavigate={navigate}
+        />
+      );
+    }
+  }
+
+  return <MotionConfig reducedMotion="user">{view}</MotionConfig>;
 }

@@ -5,6 +5,7 @@ import {
   useState,
   type FormEvent,
 } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -31,6 +32,8 @@ import {
   ShieldAlert,
   Tag,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -51,12 +54,22 @@ import {
   type LanguageCode,
 } from '../lib/i18n.ts';
 import { SAAS_PLANS, type PlanId } from '../lib/plans.ts';
+import {
+  isSoundEnabled,
+  playAlert,
+  playCopy,
+  playError,
+  playSuccess,
+  playTap,
+  setSoundEnabled,
+} from '../lib/sound.ts';
 import { isSafeImageSource } from '../lib/validators.ts';
 import type {
   DashboardPayload,
   OrderRecord,
   StoreRecord,
 } from '../types/shieldcod.ts';
+import { AnimatedNumber } from './AnimatedNumber.tsx';
 import { OrderSimulatorModal } from './OrderSimulatorModal.tsx';
 import { ProfileBrandingSection } from './ProfileBrandingSection.tsx';
 import { ShieldCodLogo } from './ShieldCodLogo.tsx';
@@ -165,6 +178,13 @@ export function DashboardWorkspace({
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [currencySaving, setCurrencySaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+
+  function handleToggleSound() {
+    const next = !soundOn;
+    setSoundEnabled(next);
+    setSoundOn(next);
+  }
 
   const syncSettingsForm = useCallback((store: StoreRecord) => {
     setSettingsForm({
@@ -230,8 +250,10 @@ export function DashboardWorkspace({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      playSuccess();
       await loadDashboard();
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'CSV export failed');
     }
   }
@@ -250,8 +272,14 @@ export function DashboardWorkspace({
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || 'Failed to update order status');
       }
+      if (status === 'approved') {
+        playSuccess();
+      } else {
+        playAlert();
+      }
       await loadDashboard();
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Status update failed');
     } finally {
       setUpdatingOrderId(null);
@@ -269,10 +297,12 @@ export function DashboardWorkspace({
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || 'Failed to update order tags');
       }
+      playTap();
       setNewTagInput('');
       setEditingTagsOrderId(null);
       await loadDashboard();
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Tag update failed');
     } finally {
       setUpdatingOrderId(null);
@@ -292,10 +322,12 @@ export function DashboardWorkspace({
       if (!res.ok) {
         throw new Error(body.error || 'Could not add number to blacklist');
       }
+      playAlert();
       setBlPhone('');
       setBlReason('');
       await loadDashboard();
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Failed to block number');
     } finally {
       setBlSaving(false);
@@ -310,8 +342,10 @@ export function DashboardWorkspace({
       if (!res.ok) {
         throw new Error('Could not remove blacklist entry');
       }
+      playTap();
       await loadDashboard();
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Delete failed');
     }
   }
@@ -328,6 +362,7 @@ export function DashboardWorkspace({
       if (!res.ok) {
         throw new Error(body.error || 'Could not switch plan');
       }
+      playSuccess();
       await loadDashboard();
       setBillingNotice(
         `Switched workspace to ${SAAS_PLANS[planId].name} (${SAAS_PLANS[
@@ -335,6 +370,7 @@ export function DashboardWorkspace({
         ].monthlyOrderQuota.toLocaleString()} scored orders/month).`,
       );
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Plan switch failed');
     } finally {
       setPlanUpdating(null);
@@ -368,8 +404,10 @@ export function DashboardWorkspace({
       if (!res.ok) {
         throw new Error(body.error || 'Failed to switch store currency');
       }
+      playSuccess();
       await loadDashboard();
     } catch (err) {
+      playError();
       setError(
         err instanceof Error ? err.message : 'Could not change store currency',
       );
@@ -401,6 +439,7 @@ export function DashboardWorkspace({
       if (!res.ok) {
         throw new Error(body.error || 'Failed to save rules');
       }
+      playSuccess();
       await loadDashboard();
       onLanguageChange(normalizeLanguage(settingsForm.defaultLanguage));
       setSettingsSaved(
@@ -409,6 +448,7 @@ export function DashboardWorkspace({
           : 'Store rules and thresholds saved.',
       );
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setSettingsSaving(false);
@@ -423,15 +463,18 @@ export function DashboardWorkspace({
       if (!res.ok) {
         throw new Error('Failed to rotate webhook secret');
       }
+      playSuccess();
       await loadDashboard();
       setSettingsSaved('Webhook secret rotated.');
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Rotate failed');
     }
   }
 
   function handleCopy(key: string, text: string) {
     navigator.clipboard.writeText(text);
+    playCopy();
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1800);
   }
@@ -574,8 +617,11 @@ export function DashboardWorkspace({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onNavigate(item.path)}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                onClick={() => {
+                  playTap();
+                  onNavigate(item.path);
+                }}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-all active:scale-[0.98] ${
                   isActive
                     ? 'bg-slate-900 text-white'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -677,6 +723,19 @@ export function DashboardWorkspace({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-label={soundOn ? 'Mute UI sound effects' : 'Enable UI sound effects'}
+              title={soundOn ? 'UI sounds on' : 'UI sounds muted'}
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-all hover:bg-slate-50 active:scale-[0.96]"
+            >
+              {soundOn ? (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+              )}
+            </button>
             {data && (
               <select
                 aria-label="Store currency"
@@ -697,9 +756,10 @@ export function DashboardWorkspace({
               <select
                 aria-label="Workspace language"
                 value={language}
-                onChange={(e) =>
-                  onLanguageChange(normalizeLanguage(e.target.value))
-                }
+                onChange={(e) => {
+                  playTap();
+                  onLanguageChange(normalizeLanguage(e.target.value));
+                }}
                 className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none"
               >
                 {SUPPORTED_LANGUAGES.map((lang) => (
@@ -712,15 +772,18 @@ export function DashboardWorkspace({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors hover:bg-slate-50 sm:inline-flex"
+              className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-all hover:bg-slate-50 active:scale-[0.98] sm:inline-flex"
             >
               <Download className="h-3.5 w-3.5" />
               {t.downloadCsv}
             </button>
             <button
               type="button"
-              onClick={() => setSimulatorOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800"
+              onClick={() => {
+                playTap();
+                setSimulatorOpen(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all hover:bg-slate-800 active:scale-[0.98]"
             >
               <PlusCircle className="h-3.5 w-3.5" />
               {t.simulateOrder}
@@ -758,7 +821,14 @@ export function DashboardWorkspace({
               <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
             </div>
           ) : !data ? null : (
-            <>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
               {/* OVERVIEW TAB */}
               {activeTab === 'overview' && (
                 <div className="space-y-6">
@@ -774,7 +844,7 @@ export function DashboardWorkspace({
 
                   {/* 4 KPI Cards */}
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-slate-500">
                           {t.kpiSaved}
@@ -782,7 +852,10 @@ export function DashboardWorkspace({
                         <PiggyBank className="h-4 w-4 text-emerald-600" />
                       </div>
                       <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-emerald-700">
-                        {formatMoney(metrics.estimatedSavings, data.store.currency)}
+                        <AnimatedNumber
+                          value={metrics.estimatedSavings}
+                          formatter={(v) => formatMoney(v, data.store.currency)}
+                        />
                       </p>
                       <p className="mt-1 text-xs text-slate-500 tabular-nums">
                         {metrics.blockedCount} stopped ·{' '}
@@ -791,7 +864,7 @@ export function DashboardWorkspace({
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-slate-500">
                           {t.kpiReady}
@@ -799,14 +872,14 @@ export function DashboardWorkspace({
                         <CheckCircle2 className="h-4 w-4 text-slate-700" />
                       </div>
                       <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-slate-900">
-                        {metrics.readyCount}
+                        <AnimatedNumber value={metrics.readyCount} />
                       </p>
                       <p className="mt-1 text-xs text-slate-500 tabular-nums">
                         Out of {metrics.total} total COD orders
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-slate-500">
                           {t.kpiPending}
@@ -814,14 +887,14 @@ export function DashboardWorkspace({
                         <AlertTriangle className="h-4 w-4 text-amber-600" />
                       </div>
                       <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-slate-900">
-                        {metrics.pendingCount}
+                        <AnimatedNumber value={metrics.pendingCount} />
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
                         Queued for 1-tap OTP confirmation
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-slate-500">
                           {t.kpiHeld}
@@ -829,7 +902,7 @@ export function DashboardWorkspace({
                         <ShieldAlert className="h-4 w-4 text-red-600" />
                       </div>
                       <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-slate-900">
-                        {metrics.blockedCount}
+                        <AnimatedNumber value={metrics.blockedCount} />
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
                         Blocked before courier pickup
@@ -1045,8 +1118,11 @@ export function DashboardWorkspace({
                         <button
                           key={tab.key}
                           type="button"
-                          onClick={() => setOrderFilter(tab.key)}
-                          className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                          onClick={() => {
+                            playTap();
+                            setOrderFilter(tab.key);
+                          }}
+                          className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all active:scale-[0.98] ${
                             orderFilter === tab.key
                               ? 'bg-slate-900 text-white'
                               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -1131,7 +1207,7 @@ export function DashboardWorkspace({
                         return (
                           <div
                             key={order.id}
-                            className="rounded-xl border border-slate-200 bg-white p-5"
+                            className="rounded-xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:border-slate-300"
                           >
                             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
                               <div className="min-w-0">
@@ -1528,8 +1604,8 @@ export function DashboardWorkspace({
                       return (
                         <div
                           key={plan.id}
-                          className={`flex flex-col justify-between rounded-xl border bg-white p-6 ${
-                            isCurrent ? 'border-slate-900' : 'border-slate-200'
+                          className={`flex flex-col justify-between rounded-xl border bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 ${
+                            isCurrent ? 'border-slate-900' : 'border-slate-200 hover:border-slate-300'
                           }`}
                         >
                           <div>
@@ -2007,7 +2083,8 @@ export function DashboardWorkspace({
                   onUpdated={loadDashboard}
                 />
               )}
-            </>
+              </motion.div>
+            </AnimatePresence>
           )}
         </main>
       </div>

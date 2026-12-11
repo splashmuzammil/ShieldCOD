@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { getCurrencyMeta } from '../lib/currencies.ts';
 import { authFetch } from '../lib/firebase.ts';
+import { playAlert, playError, playSuccess, playTap } from '../lib/sound.ts';
 
 interface OrderSimulatorModalProps {
   open: boolean;
@@ -51,9 +53,8 @@ export function OrderSimulatorModal({
     }
   }, [currency, open]);
 
-  if (!open) return null;
-
   function applyPreset(type: 'good' | 'highvalue' | 'suspicious') {
+    playTap();
     const id = randomOrderId();
     const scaled = getScaledPresetAmounts(currency);
     setError('');
@@ -109,14 +110,21 @@ export function OrderSimulatorModal({
       });
       const data = await res.json();
       if (!res.ok) {
+        playError();
         setError(data.error || 'Failed to simulate order');
         setLoading(false);
         return;
+      }
+      if (data.risk?.level === 'low' || data.order?.riskLevel === 'low') {
+        playSuccess();
+      } else {
+        playAlert();
       }
       await onCreated();
       setForm((prev) => ({ ...prev, externalOrderId: randomOrderId() }));
       onClose();
     } catch (err) {
+      playError();
       setError(err instanceof Error ? err.message : 'Simulation failed');
     } finally {
       setLoading(false);
@@ -124,13 +132,26 @@ export function OrderSimulatorModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sim-modal-title"
-    >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="simulator-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sim-modal-title"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl"
+          >
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2
@@ -146,9 +167,12 @@ export function OrderSimulatorModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              playTap();
+              onClose();
+            }}
             aria-label="Close simulator"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
           </button>
@@ -158,21 +182,21 @@ export function OrderSimulatorModal({
           <button
             type="button"
             onClick={() => applyPreset('good')}
-            className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-slate-100"
+            className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap transition-all hover:bg-slate-100 active:scale-[0.98]"
           >
             Preset: Genuine Buyer
           </button>
           <button
             type="button"
             onClick={() => applyPreset('highvalue')}
-            className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-slate-100"
+            className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap transition-all hover:bg-slate-100 active:scale-[0.98]"
           >
             Preset: High-Value / Vague Addr
           </button>
           <button
             type="button"
             onClick={() => applyPreset('suspicious')}
-            className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-slate-100"
+            className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap transition-all hover:bg-slate-100 active:scale-[0.98]"
           >
             Preset: Fake Prank Order
           </button>
@@ -316,21 +340,26 @@ export function OrderSimulatorModal({
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              onClick={() => {
+                playTap();
+                onClose();
+              }}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 active:scale-[0.98]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60"
             >
               {loading ? 'Scoring Order...' : 'Run Risk Engine & Create Order'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

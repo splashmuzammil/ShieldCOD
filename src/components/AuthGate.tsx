@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase.ts';
+import { playError, playSuccess, playTap } from '../lib/sound.ts';
 import { ShieldCodLogo } from './ShieldCodLogo.tsx';
 
 interface AuthGateProps {
@@ -12,12 +14,15 @@ export function AuthGate({ onNavigate }: AuthGateProps) {
   const [error, setError] = useState('');
 
   async function handleGoogleSignIn() {
+    playTap();
     setError('');
     setLoading(true);
     try {
       await signInWithGoogle();
+      playSuccess();
       onNavigate('/dashboard');
     } catch (err) {
+      playError();
       const msg =
         err instanceof Error ? err.message : 'Unable to sign in with Google.';
       setError(msg);
@@ -28,10 +33,18 @@ export function AuthGate({ onNavigate }: AuthGateProps) {
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12">
-      <div className="mx-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-8">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+        className="mx-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-8"
+      >
         <button
           type="button"
-          onClick={() => onNavigate('/')}
+          onClick={() => {
+            playTap();
+            onNavigate('/');
+          }}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -68,7 +81,7 @@ export function AuthGate({ onNavigate }: AuthGateProps) {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
         >
           <svg
             aria-hidden="true"
@@ -94,7 +107,7 @@ export function AuthGate({ onNavigate }: AuthGateProps) {
           </svg>
           {loading ? 'Signing in...' : 'Continue with Google'}
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 }

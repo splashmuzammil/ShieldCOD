@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Globe, Phone, Store, UserRound } from 'lucide-react';
 import { authFetch } from '../lib/firebase.ts';
+import { playError, playSuccess, playTap } from '../lib/sound.ts';
 import {
   isSafeWebsiteUrl,
   isValidHexColor,
@@ -99,8 +100,10 @@ export function ProfileBrandingSection({
         throw new Error(body.error || 'Could not save merchant profile');
       }
       await onUpdated();
+      playSuccess();
       setProfileNotice('Your merchant profile and display picture were updated.');
     } catch (err) {
+      playError();
       setProfileError(
         err instanceof Error ? err.message : 'Profile update failed',
       );
@@ -114,10 +117,12 @@ export function ProfileBrandingSection({
     setBrandError('');
     setBrandNotice('');
     if (!isValidHexColor(brandForm.brandColor)) {
+      playError();
       setBrandError('Please choose a valid 6-digit hex color like #0F172A.');
       return;
     }
     if (brandForm.websiteUrl && !isSafeWebsiteUrl(brandForm.websiteUrl)) {
+      playError();
       setBrandError('Website URL must start with https:// or http://');
       return;
     }
@@ -133,10 +138,12 @@ export function ProfileBrandingSection({
         throw new Error(body.error || 'Could not save store branding');
       }
       await onUpdated();
+      playSuccess();
       setBrandNotice(
         'Store branding saved. Your 1-Tap Customer Verification Portal now reflects this identity.',
       );
     } catch (err) {
+      playError();
       setBrandError(
         err instanceof Error ? err.message : 'Branding update failed',
       );
@@ -388,7 +395,7 @@ export function ProfileBrandingSection({
             <button
               type="submit"
               disabled={profileSaving}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60"
             >
               {profileSaving ? 'Saving Profile...' : 'Save Profile'}
             </button>
@@ -570,9 +577,10 @@ export function ProfileBrandingSection({
                       type="button"
                       title={swatch.label}
                       aria-label={`Select ${swatch.label}`}
-                      onClick={() =>
-                        setBrandForm({ ...brandForm, brandColor: swatch.hex })
-                      }
+                      onClick={() => {
+                        playTap();
+                        setBrandForm({ ...brandForm, brandColor: swatch.hex });
+                      }}
                       className={`h-8 w-8 rounded-lg border transition-transform ${
                         selected
                           ? 'scale-105 border-slate-900 ring-2 ring-slate-900 ring-offset-1'
@@ -597,7 +605,7 @@ export function ProfileBrandingSection({
             <button
               type="submit"
               disabled={brandSaving}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60"
             >
               {brandSaving ? 'Saving Branding...' : 'Save Store Branding'}
             </button>

@@ -1,0 +1,6 @@
+{
+  "name": "ShieldCOD",
+  "description": "Cash-on-Delivery risk scoring, 1-tap buyer verification, RTO blacklist protection, and courier CSV export for e-commerce brands.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

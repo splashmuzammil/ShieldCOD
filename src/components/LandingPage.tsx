@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   Globe,
   PackageCheck,
+  Play,
   ShieldCheck,
   Volume2,
   VolumeX,
@@ -20,6 +21,10 @@ import {
 } from '../lib/i18n.ts';
 import { isSoundEnabled, playTap, setSoundEnabled } from '../lib/sound.ts';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
+import {
+  PromoVideoSection,
+  type PromoVideoHandle,
+} from './PromoVideoSection.tsx';
 import { ShieldCodLogo } from './ShieldCodLogo.tsx';
 
 interface LandingPageProps {
@@ -35,6 +40,7 @@ export function LandingPage({
   onLanguageChange,
   onNavigate,
 }: LandingPageProps) {
+  const promoRef = useRef<PromoVideoHandle>(null);
   const [imgError, setImgError] = useState(false);
   const [previewCurrency, setPreviewCurrency] = useState('PKR');
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
@@ -144,13 +150,17 @@ export function LandingPage({
                   {isAuthenticated ? t.openDashboard : t.heroPrimaryCta}
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
-                <a
-                  href="#risk-engine"
-                  onClick={() => playTap()}
-                  className="inline-flex items-center px-3 py-2.5 text-sm font-medium text-slate-700 whitespace-nowrap shrink-0 underline underline-offset-4 transition-colors hover:text-slate-900"
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTap();
+                    promoRef.current?.scrollAndPlay();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
                 >
-                  {t.heroSecondaryCta}
-                </a>
+                  <Play className="h-3.5 w-3.5 fill-slate-800 text-slate-800" />
+                  <span>Watch 65s Demo</span>
+                </button>
               </div>
 
               {/* Interactive Language, Currency & Sound Preview Toolbar */}
@@ -295,6 +305,8 @@ export function LandingPage({
             </div>
           </div>
         </section>
+
+        <PromoVideoSection ref={promoRef} />
 
         {/* Core Capabilities Bento Grid */}
         <section
